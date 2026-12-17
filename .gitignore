@@ -13,6 +13,7 @@ CMakeUserPresets.json
 build
 cmake-build-*
 .idea
+.openidea
 .vscode
 .cache
 __pycache__
