@@ -50,6 +50,13 @@ class Octree
   private:
     friend struct Particle;
 
+    // Insere sem atualizar o raio máximo da raiz (chamado pelo próprio Insert).
+    Octree* InsertNode(const Particle& particle);
+
+    // Maior raio entre os objetos já inseridos na árvore. Só é mantido na raiz.
+    void  RaiseMaxRadius(float radius);
+    float MaxRadius() const;
+
     Octree*         mRoot;
     ArenaAllocator* mAllocator;
 
@@ -59,6 +66,7 @@ class Octree
 
     LockFreeArray<Particle, 6> mElements;
     std::atomic<State>         mState;
+    std::atomic<float>         mMaxRadius;
 
     Octree* mNearTopLeft;
     Octree* mNearTopRight;

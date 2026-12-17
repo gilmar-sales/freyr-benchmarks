@@ -4,20 +4,49 @@
 
 void Octree::Remove(fr::Entity entity)
 {
-    for (auto i = 0; i < mElements.size(); i++)
+    // Percorre todos os slots: remove() não desloca elementos, então o índice não pode depender de size().
+    for (size_t i = 0; i < decltype(mElements)::capacity(); ++i)
     {
         if (auto element = mElements.get(i); element.has_value() && element->entity == entity)
             mElements.remove(i);
     }
+
+    // Query consulta os filhos, então a remoção também precisa descer até eles.
+    if (mNearTopLeft)
+    {
+        mNearTopLeft->Remove(entity);
+        mNearTopRight->Remove(entity);
+        mNearBotLeft->Remove(entity);
+        mNearBotRight->Remove(entity);
+        mFarTopLeft->Remove(entity);
+        mFarTopRight->Remove(entity);
+        mFarBotLeft->Remove(entity);
+        mFarBotRight->Remove(entity);
+    }
 }
 
 Octree::Octree(const glm::vec3 position, const float halfRange, ArenaAllocator* allocator, Octree* root) :
-    mAllocator(allocator), mPosition(position), mHalfRange(halfRange), mRoot(root)
+    mRoot(root), mAllocator(allocator), mPosition(position), mCapacity(0), mHalfRange(halfRange), mMaxRadius(0.0f)
 {
     if (mRoot == nullptr)
         mRoot = this;
 
     mNearTopLeft = nullptr;
+}
+
+void Octree::RaiseMaxRadius(const float radius)
+{
+    float current = mMaxRadius.load(std::memory_order_relaxed);
+
+    while (radius > current &&
+           !mMaxRadius.compare_exchange_weak(current, radius, std::memory_order_release, std::memory_order_relaxed))
+    {
+    }
+}
+
+float Octree::MaxRadius() const
+{
+    return mMaxRadius.load(std::memory_order_acquire);
 }
 
 bool Octree::Contains(const Particle& particle) const
@@ -31,6 +60,19 @@ bool Octree::Contains(const Particle& particle) const
 }
 
 Octree* Octree::Insert(const Particle& particle)
+{
+    if (!Contains(particle))
+    {
+        return nullptr;
+    }
+
+    // Registrado antes da inserção: é uma cota superior, então nunca subestima o alcance.
+    mRoot->RaiseMaxRadius(particle.sphereCollider.radius);
+
+    return InsertNode(particle);
+}
+
+Octree* Octree::InsertNode(const Particle& particle)
 {
     if (!Contains(particle))
     {
@@ -51,42 +93,42 @@ Octree* Octree::Insert(const Particle& particle)
         }
         else if (current_state == State::Branch)
         {
-            auto ptr = mNearTopLeft->Insert(particle);
+            auto ptr = mNearTopLeft->InsertNode(particle);
 
             if (ptr)
                 return ptr;
 
-            ptr = mNearTopRight->Insert(particle);
+            ptr = mNearTopRight->InsertNode(particle);
 
             if (ptr)
                 return ptr;
 
-            ptr = mNearBotLeft->Insert(particle);
+            ptr = mNearBotLeft->InsertNode(particle);
 
             if (ptr)
                 return ptr;
 
-            ptr = mNearBotRight->Insert(particle);
+            ptr = mNearBotRight->InsertNode(particle);
 
             if (ptr)
                 return ptr;
 
-            ptr = mFarTopLeft->Insert(particle);
+            ptr = mFarTopLeft->InsertNode(particle);
 
             if (ptr)
                 return ptr;
 
-            ptr = mFarTopRight->Insert(particle);
+            ptr = mFarTopRight->InsertNode(particle);
 
             if (ptr)
                 return ptr;
 
-            ptr = mFarBotLeft->Insert(particle);
+            ptr = mFarBotLeft->InsertNode(particle);
 
             if (ptr)
                 return ptr;
 
-            ptr = mFarBotRight->Insert(particle);
+            ptr = mFarBotRight->InsertNode(particle);
 
             if (ptr)
                 return ptr;
@@ -137,7 +179,8 @@ void Octree::Query(Particle& particle, std::vector<Particle>& found)
         return;
     }
 
-    for (auto i = 0; i < mElements.size(); i++)
+    // Após remoções os ocupados não são mais 0..size()-1: é preciso varrer todos os slots.
+    for (size_t i = 0; i < decltype(mElements)::capacity(); ++i)
     {
         auto other = mElements.get(i);
 
@@ -165,10 +208,14 @@ void Octree::Query(Particle& particle, std::vector<Particle>& found)
 
 bool Octree::Intersect(const Particle& particle) const
 {
-    return (particle.transform.position.x >= mPosition.x - (mHalfRange + particle.sphereCollider.radius) &&
-            particle.transform.position.x <= mPosition.x + (mHalfRange + particle.sphereCollider.radius) &&
-            particle.transform.position.y >= mPosition.y - (mHalfRange + particle.sphereCollider.radius) &&
-            particle.transform.position.y <= mPosition.y + (mHalfRange + particle.sphereCollider.radius) &&
-            particle.transform.position.z >= mPosition.z - (mHalfRange + particle.sphereCollider.radius) &&
-            particle.transform.position.z <= mPosition.z + (mHalfRange + particle.sphereCollider.radius));
+    // Um objeto armazenado tem centro dentro do nó, mas sua esfera pode ultrapassar a região
+    // em até o maior raio armazenado. A poda precisa cobrir esse alcance.
+    const float reach = mHalfRange + particle.sphereCollider.radius + mRoot->MaxRadius();
+
+    return (particle.transform.position.x >= mPosition.x - reach &&
+            particle.transform.position.x <= mPosition.x + reach &&
+            particle.transform.position.y >= mPosition.y - reach &&
+            particle.transform.position.y <= mPosition.y + reach &&
+            particle.transform.position.z >= mPosition.z - reach &&
+            particle.transform.position.z <= mPosition.z + reach);
 }

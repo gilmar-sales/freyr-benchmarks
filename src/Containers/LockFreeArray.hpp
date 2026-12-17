@@ -107,6 +107,8 @@ class LockFreeArray
         return false;
     }
 
+    static constexpr size_t capacity() { return MAX_SIZE; }
+
     size_t size() const { return count.load(std::memory_order_acquire); }
 
     bool is_full() const { return count.load(std::memory_order_acquire) >= MAX_SIZE; }

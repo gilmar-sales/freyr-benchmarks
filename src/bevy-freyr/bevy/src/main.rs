@@ -43,7 +43,12 @@ struct ItemCount(usize);
 struct Iteracoes(u32);
 
 const MAX_ITERACOES: u32 = 1000;
-const BATCH_SIZE: usize = 4096;
+// Mesmo tamanho de bloco do trace Freyr (WithArchetypeChunkCapacity(8192)).
+const BATCH_SIZE: usize = 8192;
+// Protocolo comum aos traces: passo fixo, gravidade e N idênticos aos demais frameworks.
+const DELTA_TIME: f32 = 0.016;
+const GRAVIDADE: f32 = 9.84;
+const ENTIDADES: usize = 10_000_000;
 
 fn spawn_objects(mut commands: Commands, item_count: Res<ItemCount>) {
     commands.spawn_batch((0..item_count.0).map(|_| ObjectBundle {
@@ -65,18 +70,17 @@ fn spawn_objects(mut commands: Commands, item_count: Res<ItemCount>) {
     }));
 }
 
-fn apply_gravity(mut query: Query<&mut Acceleration>, time: Res<Time>) {
-    let delta = time.delta_secs();
+fn apply_gravity(mut query: Query<&mut Acceleration>) {
     query
         .par_iter_mut()
         .batching_strategy(BatchingStrategy::fixed(BATCH_SIZE))
         .for_each(|mut acc| {
-            acc.y -= 9.85 * delta;
+            acc.y -= GRAVIDADE * DELTA_TIME;
         });
 }
 
-fn apply_acceleration(mut query: Query<(&mut Velocity, &Acceleration)>, time: Res<Time>) {
-    let delta = time.delta_secs();
+fn apply_acceleration(mut query: Query<(&mut Velocity, &Acceleration)>) {
+    let delta = DELTA_TIME;
     query
         .par_iter_mut()
         .batching_strategy(BatchingStrategy::fixed(BATCH_SIZE))
@@ -87,8 +91,8 @@ fn apply_acceleration(mut query: Query<(&mut Velocity, &Acceleration)>, time: Re
         });
 }
 
-fn apply_velocity(mut query: Query<(&mut Position, &Velocity)>, time: Res<Time>) {
-    let delta = time.delta_secs();
+fn apply_velocity(mut query: Query<(&mut Position, &Velocity)>) {
+    let delta = DELTA_TIME;
     query
         .par_iter_mut()
         .batching_strategy(BatchingStrategy::fixed(BATCH_SIZE))
@@ -147,7 +151,7 @@ fn main() {
                     },
                 }),
         )
-        .insert_resource(ItemCount(1_000_000))
+        .insert_resource(ItemCount(ENTIDADES))
         .insert_resource(Iteracoes(0))
         .add_systems(Startup, spawn_objects)
         .add_systems(

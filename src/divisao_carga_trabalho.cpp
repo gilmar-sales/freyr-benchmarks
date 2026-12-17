@@ -52,7 +52,7 @@ void DividirPorBlocos(int threadCount)
 
             int start = i * blockSize + 1;
             int end   = (i + 1) * blockSize;
-            USER_TRACE_BEGIN(label.c_str(), track, "start", start, "end", end);
+            USER_TRACE_BEGIN(perfetto::DynamicString { label.c_str() }, track, "start", start, "end", end);
 
             for (int j = start; j <= end && j <= MAX_NUMBER; ++j)
             {
@@ -85,7 +85,7 @@ void DividirAlternandoNumeros(int threadCount)
             const auto& track = perfetto::Track::ThreadScoped(nullptr, trackAlternando);
             const auto& label = NovaLabel("DividirAlternandoNumeros Thread: " + std::to_string(i));
 
-            USER_TRACE_BEGIN(label.c_str(), track, "start", i + 1, "threadCount", threadCount);
+            USER_TRACE_BEGIN(perfetto::DynamicString { label.c_str() }, track, "start", i + 1, "threadCount", threadCount);
             for (int j = i + 1; j <= MAX_NUMBER; j += threadCount)
             {
                 benchmark::DoNotOptimize(is_prime(j));
@@ -106,7 +106,7 @@ void DividirDinamicamente(int threadCount, int high_low_size)
 {
     const auto& trackDinamicamente = perfetto::Track::ThreadScoped((void*) trackSequence.fetch_add(1), TrackPrincipal);
     const auto& labelDinamicamente = NovaLabel("DividirDinamicamente x " + std::to_string(high_low_size));
-    USER_TRACE_BEGIN(labelDinamicamente.c_str(), trackDinamicamente);
+    USER_TRACE_BEGIN(perfetto::DynamicString { labelDinamicamente.c_str() }, trackDinamicamente);
 
     std::vector<std::thread> threads;
     std::atomic<int>         high_low = 1;
@@ -117,7 +117,7 @@ void DividirDinamicamente(int threadCount, int high_low_size)
             const auto& track = perfetto::Track::ThreadScoped(nullptr, trackDinamicamente);
             const auto& label = NovaLabel(labelDinamicamente + " Thread: " + std::to_string(i));
 
-            USER_TRACE_BEGIN(label.c_str(), track);
+            USER_TRACE_BEGIN(perfetto::DynamicString { label.c_str() }, track);
 
             auto high = 0;
             do

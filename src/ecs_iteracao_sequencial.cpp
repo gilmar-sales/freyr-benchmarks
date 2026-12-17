@@ -1,46 +1,15 @@
 #include <Freyr/Freyr.hpp>
+#include "Coleta/Iteracoes.hpp"
 #include <benchmark/benchmark.h>
 #include <entt/entt.hpp>
 #include <flecs.h>
 
-struct Position : fr::Component
-{
-    float x;
-    float y;
-    float z;
-};
-
-struct Velocity : fr::Component
-{
-    float x;
-    float y;
-    float z;
-};
-
-struct Acceleration : fr::Component
-{
-    float x;
-    float y;
-    float z;
-};
-
-constexpr float DELTA_TIME = 1.0f / 60.0f;
-
-static void MovementSystem(Position& position, Velocity& velocity, Acceleration& acceleration)
-{
-    velocity.x += acceleration.x * DELTA_TIME;
-    velocity.y += acceleration.y * DELTA_TIME;
-    velocity.y += acceleration.y * DELTA_TIME;
-
-    position.x += velocity.x * DELTA_TIME;
-    position.y += velocity.y * DELTA_TIME;
-    position.z += velocity.z * DELTA_TIME;
-}
+#include "Components/MovimentoComponents.hpp"
 
 class MyApp final : public skr::IApplication
 {
   public:
-    explicit MyApp(const Ref<skr::ServiceProvider>& rootServiceProvider) :
+    explicit MyApp(const skr::Arc<skr::ServiceProvider>& rootServiceProvider) :
         IApplication(rootServiceProvider) {}
 
     void Run() override
@@ -48,13 +17,13 @@ class MyApp final : public skr::IApplication
     }
 };
 
-Ref<MyApp> app;
+skr::Arc<MyApp> app;
 void       ECS_Iteracao_Freyr_Iniciar(const benchmark::State& state)
 {
     app = skr::ApplicationBuilder()
               .WithExtension<fr::FreyrExtension>([&](fr::FreyrExtension& freyr) {
                   freyr.WithOptions([&](fr::FreyrOptionsBuilder& freyrOptions) {
-                           freyrOptions.WithMaxEntities(state.range()).WithArchetypeChunkCapacity(state.range(1));
+                           freyrOptions.WithArchetypeChunkCapacity(state.range(1));
                        })
                       .WithComponent<Position>()
                       .WithComponent<Velocity>()
@@ -62,9 +31,9 @@ void       ECS_Iteracao_Freyr_Iniciar(const benchmark::State& state)
               })
               .Build<MyApp>();
 
-    auto scene = app->GetRootServiceProvider()->GetService<fr::Scene>();
+    auto freyrRegistry = app->GetRootServiceProvider()->GetService<fr::Registry>();
 
-    scene->CreateArchetypeBuilder()
+    freyrRegistry->CreateArchetypeBuilder()
         .WithComponent(Position {})
         .WithComponent(Velocity {})
         .WithComponent(Acceleration { .x = 1.0f, .y = 1.0f, .z = 0.0f })
@@ -74,11 +43,11 @@ void       ECS_Iteracao_Freyr_Iniciar(const benchmark::State& state)
 
 static void ECS_Iteracao_Freyr(benchmark::State& state)
 {
-    auto scene = app->GetRootServiceProvider()->GetService<fr::Scene>();
+    auto freyrRegistry = app->GetRootServiceProvider()->GetService<fr::Registry>();
 
     for (auto _ : state)
     {
-        scene->CreateQuery()->Each<Position, Velocity, Acceleration>(MovementSystem);
+        freyrRegistry->CreateMutation()->Each([](Position& position, Velocity& velocity, Acceleration& acceleration) { MovementSystem(position, velocity, acceleration); });
     }
 }
 
@@ -114,6 +83,7 @@ flecs::world* flecsWorld = nullptr;
 
 static void ECS_Iteracao_Flecs_Iniciar(const benchmark::State& state)
 {
+    delete flecsWorld; // libera o mundo do Setup anterior
     flecsWorld = new flecs::world;
     flecsWorld->set_threads(1);
     flecsWorld->set_task_threads(1);
@@ -141,7 +111,7 @@ static void ECS_Iteracao_Flecs(benchmark::State& state)
 
 BENCHMARK(ECS_Iteracao_Freyr)
     ->Setup(ECS_Iteracao_Freyr_Iniciar)
-    ->Iterations(1000)
+    ->Iterations(Iteracoes())
     ->ArgsProduct({
         benchmark::CreateDenseRange(4'000'000, 10'000'000, 1'000'000),
         benchmark::CreateDenseRange(512, 4096, 3584),
@@ -150,13 +120,13 @@ BENCHMARK(ECS_Iteracao_Freyr)
 
 BENCHMARK(ECS_Iteracao_Entt)
     ->Setup(ECS_Iteracao_Entt_Iniciar)
-    ->Iterations(1000)
+    ->Iterations(Iteracoes())
     ->DenseRange(4'000'000, 10'000'000, 1'000'000)
     ->ReportAggregatesOnly(true);
 
 BENCHMARK(ECS_Iteracao_Flecs)
     ->Setup(ECS_Iteracao_Flecs_Iniciar)
-    ->Iterations(1000)
+    ->Iterations(Iteracoes())
     ->DenseRange(4'000'000, 10'000'000, 1'000'000)
     ->ReportAggregatesOnly(true);
 

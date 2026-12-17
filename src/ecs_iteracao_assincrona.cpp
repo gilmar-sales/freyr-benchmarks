@@ -1,4 +1,5 @@
 #include <thread>
+#include "Coleta/Iteracoes.hpp"
 
 #include <benchmark/benchmark.h>
 
@@ -11,44 +12,13 @@
 
 #include <flecs.h>
 
-struct Position : fr::Component
-{
-    float x;
-    float y;
-    float z;
-};
-
-struct Velocity : fr::Component
-{
-    float x;
-    float y;
-    float z;
-};
-
-struct Acceleration : fr::Component
-{
-    float x;
-    float y;
-    float z;
-};
-
-constexpr float DELTA_TIME = 1.0f / 60.0f;
-
-static void MovementSystem(Position& position, Velocity& velocity, Acceleration& acceleration)
-{
-    velocity.x += acceleration.x * DELTA_TIME;
-    velocity.y += acceleration.y * DELTA_TIME;
-    velocity.y += acceleration.y * DELTA_TIME;
-
-    position.x += velocity.x * DELTA_TIME;
-    position.y += velocity.y * DELTA_TIME;
-    position.z += velocity.z * DELTA_TIME;
-}
+#include "Components/MovimentoComponents.hpp"
+#include "Orcamento/OrcamentoThreads.hpp"
 
 class MyApp final : public skr::IApplication
 {
   public:
-    explicit MyApp(const Ref<skr::ServiceProvider>& rootServiceProvider) :
+    explicit MyApp(const skr::Arc<skr::ServiceProvider>& rootServiceProvider) :
         IApplication(rootServiceProvider) {}
 
     void Run() override
@@ -58,14 +28,14 @@ class MyApp final : public skr::IApplication
 
 constexpr auto BLOCK_SIZE = 4096;
 
-Ref<MyApp>  app;
+skr::Arc<MyApp>  app;
 static void Freyr_Iniciar(const benchmark::State& state)
 {
     app = skr::ApplicationBuilder()
               .WithExtension<fr::FreyrExtension>([&](fr::FreyrExtension& freyr) {
                   freyr.WithOptions([&](fr::FreyrOptionsBuilder& freyrOptions) {
-                           freyrOptions.WithMaxEntities(state.range(0))
-                               .WithThreadCount(std::thread::hardware_concurrency())
+                           freyrOptions
+                               .WithThreadCount(orcamento::Threads())
                                .WithArchetypeChunkCapacity(BLOCK_SIZE);
                        })
                       .WithComponent<Position>()
@@ -74,20 +44,20 @@ static void Freyr_Iniciar(const benchmark::State& state)
               })
               .Build<MyApp>();
 
-    auto scene = app->GetRootServiceProvider()->GetService<fr::Scene>();
+    auto freyrRegistry = app->GetRootServiceProvider()->GetService<fr::Registry>();
 
-    scene->CreateArchetypeBuilder().WithComponent(Position {}).WithComponent(Velocity {}).WithComponent(Acceleration { .x = 1.0f, .y = 1.0f, .z = 0.0f }).WithEntities(state.range(0)).Build();
+    freyrRegistry->CreateArchetypeBuilder().WithComponent(Position {}).WithComponent(Velocity {}).WithComponent(Acceleration { .x = 1.0f, .y = 1.0f, .z = 0.0f }).WithEntities(state.range(0)).Build();
 }
 
 static void ECS_Iteracao_Freyr_RouboTrabalho(benchmark::State& state)
 {
-    auto scene = app->GetRootServiceProvider()->GetService<fr::Scene>();
+    auto freyrRegistry = app->GetRootServiceProvider()->GetService<fr::Registry>();
 
     for (auto _ : state)
     {
-        scene->CreateQuery()->EachAsync<Position, Velocity, Acceleration>(MovementSystem);
+        freyrRegistry->CreateMutation()->EachAsync([](Position& position, Velocity& velocity, Acceleration& acceleration) { MovementSystem(position, velocity, acceleration); });
 
-        scene->ExecuteTasks();
+        freyrRegistry->ExecuteTasks();
     }
 }
 
@@ -100,7 +70,6 @@ void EnTT_Iniciar(const benchmark::State& state)
 
     registry          = new entt::basic_registry<size_t>;
     auto entity_count = state.range(0);
-    auto num_threads  = state.range(1);
 
     for (auto i = 0u; i < entity_count; ++i)
     {
@@ -113,6 +82,8 @@ void EnTT_Iniciar(const benchmark::State& state)
 
 void ECS_Iteracao_EnTT_TBB(benchmark::State& state)
 {
+    const orcamento::LimiteTBB limite;
+
     auto group = registry->group<Position, Velocity, Acceleration>();
     auto count = state.range(0);
 
@@ -135,8 +106,9 @@ flecs::system flecsSystem;
 
 static void ECS_Iteracao_Flecs_Iniciar(const benchmark::State& state)
 {
+    delete flecsWorld; // libera o mundo do Setup anterior
     flecsWorld = new flecs::world;
-    flecsWorld->set_threads(std::thread::hardware_concurrency() - 1);
+    flecsWorld->set_threads(orcamento::Threads());
 
     flecsSystem = flecsWorld->system<Position, Velocity, Acceleration>()
                       .multi_threaded()
@@ -165,17 +137,17 @@ static void ECS_Iteracao_Flecs_Multi(benchmark::State& state)
 
 BENCHMARK(ECS_Iteracao_EnTT_TBB)
     ->Setup(EnTT_Iniciar)
-    ->Iterations(1000)
+    ->Iterations(Iteracoes())
     ->DenseRange(4'000'000, 10'000'000, 1'000'000);
 
 BENCHMARK(ECS_Iteracao_Freyr_RouboTrabalho)
     ->Setup(Freyr_Iniciar)
-    ->Iterations(1000)
+    ->Iterations(Iteracoes())
     ->DenseRange(4'000'000, 10'000'000, 1'000'000);
 
 BENCHMARK(ECS_Iteracao_Flecs_Multi)
     ->Setup(ECS_Iteracao_Flecs_Iniciar)
-    ->Iterations(1000)
+    ->Iterations(Iteracoes())
     ->DenseRange(4'000'000, 10'000'000, 1'000'000);
 
 BENCHMARK_MAIN();

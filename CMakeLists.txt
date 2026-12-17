@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.28)
+cmake_minimum_required(VERSION 3.29)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(TBB_TEST OFF)
@@ -7,6 +7,7 @@ project(FreyrBenchmarks)
 option(BENCHMARK_ENABLE_TESTING "Disable tests" OFF)
 
 include(FetchContent)
+find_package(Threads REQUIRED)
 
 FetchContent_Declare(
         google-benchmark
@@ -26,7 +27,7 @@ option(FREYR_PROFILING "Enable profiling" ON)
 FetchContent_Declare(
         freyr
         GIT_REPOSITORY "https://github.com/gilmar-sales/Freyr.git"
-        GIT_TAG "v0.26.0"
+        GIT_TAG "v0.44.0"
 )
 FetchContent_MakeAvailable(freyr)
 
@@ -48,7 +49,7 @@ FetchContent_MakeAvailable(tbb)
 FetchContent_Declare(
         flecs
         GIT_REPOSITORY "https://github.com/SanderMertens/flecs.git"
-        GIT_TAG "v4.1.5"
+        GIT_TAG "v4.2.0"
 )
 FetchContent_MakeAvailable(flecs)
 target_compile_definitions(flecs PUBLIC FLECS_PERF_TRACE)
@@ -96,6 +97,11 @@ add_executable(ecs_iteracao_assincrona src/ecs_iteracao_assincrona.cpp)
 add_executable(ecs_iteracao_assincrona_profile src/ecs_iteracao_assincrona_profile.cpp)
 add_executable(ecs_particionamento_espacial src/ecs_particionamento_espacial.cpp src/Containers/Octree.cpp)
 add_executable(ecs_particionamento_espacial_profile src/ecs_particionamento_espacial_profile.cpp src/Containers/Octree.cpp)
+
+# Verificações de correção (octree, arena e movimento). Execute: build/verificacao
+add_executable(verificacao tests/verificacao.cpp src/Containers/Octree.cpp)
+target_include_directories(verificacao PRIVATE src)
+target_link_libraries(verificacao PUBLIC freyr::freyr glm Threads::Threads)
 
 target_compile_features(divisao_carga_trabalho PUBLIC cxx_std_17)
 target_compile_features(conjunto_trabalho PUBLIC cxx_std_20)

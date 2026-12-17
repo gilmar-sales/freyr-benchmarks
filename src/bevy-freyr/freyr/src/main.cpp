@@ -1,49 +1,49 @@
 #include <Freyr/Freyr.hpp>
 
-struct Position : fr::Component
+struct Position
 {
     float x;
     float y;
     float z;
 };
 
-struct Velocity : fr::Component
+struct Velocity
 {
     float x;
     float y;
     float z;
 };
 
-struct Acceleration : fr::Component
+struct Acceleration
 {
     float x;
     float y;
     float z;
 };
 
-class ApplyGravitySystem : fr::System
+class ApplyGravitySystem : public fr::System
 {
 
   public:
-    explicit ApplyGravitySystem(const Ref<fr::Scene>& scene) : System(scene) {}
+    explicit ApplyGravitySystem(const skr::Arc<fr::Registry>& freyrRegistry) : System(freyrRegistry) {}
 
     void Update(float deltaTime) override
     {
-        mScene->CreateQuery()->EachAsync<Acceleration>([deltaTime](Acceleration& acceleration) {
+        mRegistry->CreateMutation()->EachAsync([deltaTime](Acceleration& acceleration) {
             acceleration.y -= 9.84f * deltaTime;
         });
     }
 };
 
-class ApplyAccelerationSystem : fr::System
+class ApplyAccelerationSystem : public fr::System
 {
 
   public:
-    explicit ApplyAccelerationSystem(const Ref<fr::Scene>& scene) : System(scene) {}
+    explicit ApplyAccelerationSystem(const skr::Arc<fr::Registry>& freyrRegistry) : System(freyrRegistry) {}
 
     void Update(float deltaTime) override
     {
-        mScene->CreateQuery()->EachAsync<Velocity, Acceleration>([deltaTime](Velocity& velocity, const Acceleration& acceleration) {
+        mRegistry->CreateMutation()->EachAsync([deltaTime](Velocity& velocity, const Acceleration& acceleration) {
             velocity.x += acceleration.x * deltaTime;
             velocity.y += acceleration.y * deltaTime;
             velocity.z += acceleration.z * deltaTime;
@@ -51,15 +51,15 @@ class ApplyAccelerationSystem : fr::System
     }
 };
 
-class ApplyVelocitySystem : fr::System
+class ApplyVelocitySystem : public fr::System
 {
 
   public:
-    explicit ApplyVelocitySystem(const Ref<fr::Scene>& scene) : System(scene) {}
+    explicit ApplyVelocitySystem(const skr::Arc<fr::Registry>& freyrRegistry) : System(freyrRegistry) {}
 
     void Update(float deltaTime) override
     {
-        mScene->CreateQuery()->EachAsync<Position, Velocity>([deltaTime](Position& position, const Velocity& velocity) {
+        mRegistry->CreateMutation()->EachAsync([deltaTime](Position& position, const Velocity& velocity) {
             position.x += velocity.x * deltaTime;
             position.y += velocity.y * deltaTime;
             position.z += velocity.z * deltaTime;
@@ -70,14 +70,14 @@ class ApplyVelocitySystem : fr::System
 class MyApp final : public skr::IApplication
 {
   public:
-    explicit MyApp(const Ref<skr::ServiceProvider>& rootServiceProvider) :
-        IApplication(rootServiceProvider), mScene(rootServiceProvider->GetService<fr::Scene>()) {}
+    explicit MyApp(const skr::Arc<skr::ServiceProvider>& rootServiceProvider) :
+        IApplication(rootServiceProvider), mRegistry(rootServiceProvider->GetService<fr::Registry>()) {}
 
     void Run() override
     {
-        mScene->BeginProfiling();
+        mRegistry->BeginProfiling();
 
-        mScene->CreateArchetypeBuilder()
+        mRegistry->CreateArchetypeBuilder()
             .WithComponent(Position {})
             .WithComponent(Acceleration { .x = 1.0f, .y = 1.0f, .z = 1.0f })
             .WithComponent(Velocity {})
@@ -86,14 +86,14 @@ class MyApp final : public skr::IApplication
 
         for (auto i = 0; i < 1000; i++)
         {
-            mScene->Update(0.016f);
+            mRegistry->Update(0.016f);
         }
 
-        mScene->EndProfiling();
+        mRegistry->EndProfiling();
     }
 
   private:
-    Ref<fr::Scene> mScene;
+    skr::Arc<fr::Registry> mRegistry;
 };
 
 int main()

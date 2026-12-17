@@ -1,16 +1,17 @@
 #include <Freyr/Freyr.hpp>
+#include <perfetto.h>
 #include <benchmark/benchmark.h>
 #define ENTT_USE_ATOMIC
 #include <entt/entt.hpp>
 
-struct Position : fr::Component
+struct Position
 {
     float x;
     float y;
     float z;
 };
 
-struct Velocity : fr::Component
+struct Velocity
 {
     float x;
     float y;
@@ -20,7 +21,7 @@ struct Velocity : fr::Component
 class MyApp final : public skr::IApplication
 {
   public:
-    explicit MyApp(const Ref<skr::ServiceProvider>& rootServiceProvider) :
+    explicit MyApp(const skr::Arc<skr::ServiceProvider>& rootServiceProvider) :
         IApplication(rootServiceProvider) {}
 
     void Run() override
@@ -28,13 +29,13 @@ class MyApp final : public skr::IApplication
     }
 };
 
-Ref<MyApp>  app;
+skr::Arc<MyApp>  app;
 static void Freyr_Iniciar(size_t entity_count, size_t chunk_capacity, size_t thread_count)
 {
     app = skr::ApplicationBuilder()
               .WithExtension<fr::FreyrExtension>([&](fr::FreyrExtension& freyr) {
                   freyr.WithOptions([&](fr::FreyrOptionsBuilder& freyrOptions) {
-                           freyrOptions.WithMaxEntities(entity_count)
+                           freyrOptions
                                .WithArchetypeChunkCapacity(chunk_capacity)
                                .WithThreadCount(thread_count);
                        })
@@ -42,22 +43,22 @@ static void Freyr_Iniciar(size_t entity_count, size_t chunk_capacity, size_t thr
               })
               .Build<MyApp>();
 
-    auto scene = app->GetRootServiceProvider()->GetService<fr::Scene>();
+    auto freyrRegistry = app->GetRootServiceProvider()->GetService<fr::Registry>();
 
-    scene->CreateArchetypeBuilder().WithComponent(Position {}).WithComponent(Velocity { .x = 1.0f, .y = 2.0f, .z = 3.0f }).WithEntities(entity_count).Build();
+    freyrRegistry->CreateArchetypeBuilder().WithComponent(Position {}).WithComponent(Velocity { .x = 1.0f, .y = 2.0f, .z = 3.0f }).WithEntities(entity_count).Build();
 }
 
 static void ECS_Iteracao_Freyr_RouboTrabalho()
 {
-    auto scene = app->GetRootServiceProvider()->GetService<fr::Scene>();
+    auto freyrRegistry = app->GetRootServiceProvider()->GetService<fr::Registry>();
 
-    scene->CreateQuery()->EachAsync<Position, Velocity>([](const fr::Entity entity, Position& position, Velocity& velocity) {
+    freyrRegistry->CreateMutation()->EachAsync([](const fr::Entity entity, Position& position, Velocity& velocity) {
         position.x += velocity.x;
         position.y += velocity.y;
         position.z += velocity.z;
     });
 
-    scene->ExecuteTasks();
+    freyrRegistry->ExecuteTasks();
 }
 
 entt::basic_registry<size_t>* registry;
@@ -125,15 +126,15 @@ int main(int argc, char const* argv[])
     // EnTT_Iniciar(entity_count);
     Freyr_Iniciar(entity_count, 16 * 3 * 1024, thread_count);
 
-    // app->GetRootServiceProvider()->GetService<fr::Scene>()->BeginProfiling();
-    app->GetRootServiceProvider()->GetService<fr::Scene>()->Update(0.0f);
+    // app->GetRootServiceProvider()->GetService<fr::Registry>()->BeginProfiling();
+    app->GetRootServiceProvider()->GetService<fr::Registry>()->Update(0.0f);
 
     for (size_t i = 0; i < 1000; i++)
     {
         // ECS_Iteracao_EnTT_Paralelo(entity_count, thread_count);
 
         ECS_Iteracao_Freyr_RouboTrabalho();
-        // app->GetRootServiceProvider()->GetService<fr::Scene>()->EndProfiling();
+        // app->GetRootServiceProvider()->GetService<fr::Registry>()->EndProfiling();
     }
 
     return 0;

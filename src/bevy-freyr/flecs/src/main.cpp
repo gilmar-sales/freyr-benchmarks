@@ -48,7 +48,7 @@ static void ApplyAccelerationSystem(Velocity& velocity, Acceleration& accelerati
 {
     velocity.x += acceleration.x * deltaTime;
     velocity.y += acceleration.y * deltaTime;
-    velocity.y += acceleration.y * deltaTime;
+    velocity.z += acceleration.z * deltaTime;
 }
 
 static void ApplyVelocitySystem(Position& position, Velocity& velocity)
@@ -137,7 +137,7 @@ int main()
         flecsWorld->entity()
             .add<Position>()
             .add<Velocity>()
-            .set<Acceleration>({ .x = 1.0f, .y = 1.0f, .z = 0.0f });
+            .set<Acceleration>({ .x = 1.0f, .y = 1.0f, .z = 1.0f });
     }
 
     for (int i = 0; i < 1000; ++i)

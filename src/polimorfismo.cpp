@@ -1,4 +1,5 @@
 #include <benchmark/benchmark.h>
+#include "Coleta/Iteracoes.hpp"
 
 class GameObject
 {
@@ -69,12 +70,12 @@ static void MetodoUpdate_Polimorfismo(benchmark::State& state)
 }
 
 BENCHMARK(MetodoUpdate_Polimorfismo)
-    ->Iterations(1000)
+    ->Iterations(Iteracoes())
     ->DenseRange(4'000'000, 10'000'000, 1'000'000)
     ->ReportAggregatesOnly(true);
 
 BENCHMARK(MetodoUpdate_ChamadaDireta)
-    ->Iterations(1000)
+    ->Iterations(Iteracoes())
     ->DenseRange(4'000'000, 10'000'000, 1'000'000)
     ->ReportAggregatesOnly(true);
 

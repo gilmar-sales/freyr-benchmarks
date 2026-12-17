@@ -1,6 +1,7 @@
 #include <random>
 
 #include <Freyr/Freyr.hpp>
+#include <perfetto.h>
 #include <benchmark/benchmark.h>
 #include <entt/entt.hpp>
 
@@ -39,7 +40,7 @@ struct EmptyTag
 {
 };
 
-struct Position : fr::Component
+struct Position
 {
     float x;
     float y;
@@ -51,7 +52,7 @@ auto arena = ArenaAllocator();
 class MyApp final : public skr::IApplication
 {
   public:
-    explicit MyApp(const Ref<skr::ServiceProvider>& rootServiceProvider) :
+    explicit MyApp(const skr::Arc<skr::ServiceProvider>& rootServiceProvider) :
         IApplication(rootServiceProvider) {}
 
     void Run() override
@@ -59,21 +60,21 @@ class MyApp final : public skr::IApplication
     }
 };
 
-Ref<MyApp>  app;
+skr::Arc<MyApp>  app;
 static void ECS_Particionamento_Freyr_Iniciar(size_t entity_count, size_t thread_count)
 {
     app = skr::ApplicationBuilder()
               .WithExtension<fr::FreyrExtension>([&](fr::FreyrExtension& freyr) {
                   freyr.WithOptions([&](fr::FreyrOptionsBuilder& freyrOptions) {
-                           freyrOptions.WithMaxEntities(entity_count).WithThreadCount(thread_count).WithArchetypeChunkCapacity(4 * 1024);
+                           freyrOptions.WithThreadCount(thread_count).WithArchetypeChunkCapacity(4 * 1024);
                        })
                       .WithComponent<TransformComponent>();
               })
               .Build<MyApp>();
 
-    auto scene = app->GetRootServiceProvider()->GetService<fr::Scene>();
+    auto freyrRegistry = app->GetRootServiceProvider()->GetService<fr::Registry>();
 
-    scene->CreateArchetypeBuilder()
+    freyrRegistry->CreateArchetypeBuilder()
         .WithComponent(TransformComponent {})
         .WithComponent(SphereColliderComponent {})
         .ForEach<TransformComponent, SphereColliderComponent>([](auto entity, TransformComponent& transform, SphereColliderComponent& sphereCollider) {
@@ -87,40 +88,52 @@ static void ECS_Particionamento_Freyr_Iniciar(size_t entity_count, size_t thread
         .WithEntities(entity_count)
         .Build();
 
-    scene->ExecuteTasks();
+    freyrRegistry->ExecuteTasks();
 }
 
 static void ECS_Particionamento_Freyr_Assinc()
 {
-    auto scene = app->GetRootServiceProvider()->GetService<fr::Scene>();
+    auto freyrRegistry = app->GetRootServiceProvider()->GetService<fr::Registry>();
 
     arena.reset();
     auto octree = arena.construct<Octree>(glm::vec3(0.0f), 100'000.0f, &arena);
 
-    scene->CreateQuery()->EachAsync<TransformComponent, SphereColliderComponent>([octree](const fr::Entity entity, TransformComponent& transform, SphereColliderComponent& sphereCollider) {
-        const auto particle = Particle {
-            .entity         = entity,
-            .transform      = transform,
-            .sphereCollider = sphereCollider
-        };
+    freyrRegistry->CreateQuery()->ForEachChunkAsync<TransformComponent, SphereColliderComponent>([octree](fr::ChunkView chunk) {
+        const auto entities   = chunk.Entities();
+        const auto transforms = chunk.Column<TransformComponent>();
+        const auto colliders  = chunk.Column<SphereColliderComponent>();
+        for (size_t i = 0; i < chunk.size(); ++i)
+        {
+            const auto particle = Particle {
+                .entity         = entities[i],
+                .transform      = transforms[i],
+                .sphereCollider = colliders[i]
+            };
 
-        octree->Insert(particle);
+            octree->Insert(particle);
+        }
     });
 
-    scene->ExecuteTasks();
+    freyrRegistry->ExecuteTasks();
 
-    scene->CreateQuery()->EachAsync<TransformComponent, SphereColliderComponent>([octree](const fr::Entity entity, TransformComponent& transform, SphereColliderComponent& sphereCollider) {
-        auto particle = Particle {
-            .entity         = entity,
-            .transform      = transform,
-            .sphereCollider = sphereCollider
-        };
+    freyrRegistry->CreateQuery()->ForEachChunkAsync<TransformComponent, SphereColliderComponent>([octree](fr::ChunkView chunk) {
+        const auto entities   = chunk.Entities();
+        const auto transforms = chunk.Column<TransformComponent>();
+        const auto colliders  = chunk.Column<SphereColliderComponent>();
+        for (size_t i = 0; i < chunk.size(); ++i)
+        {
+            auto particle = Particle {
+                .entity         = entities[i],
+                .transform      = transforms[i],
+                .sphereCollider = colliders[i]
+            };
 
-        auto collisions = std::vector<Particle>();
-        octree->Query(particle, collisions);
+            auto collisions = std::vector<Particle>();
+            octree->Query(particle, collisions);
+        }
     });
 
-    scene->ExecuteTasks();
+    freyrRegistry->ExecuteTasks();
 
     benchmark::DoNotOptimize(octree);
 }
@@ -244,12 +257,12 @@ int main(int argc, char const* argv[])
     // ECS_Particionamento_Entt_Paralelo_Iniciar(entity_count);
     ECS_Particionamento_Freyr_Iniciar(entity_count, thread_count);
 
-    app->GetRootServiceProvider()->GetService<fr::Scene>()->BeginProfiling();
-    app->GetRootServiceProvider()->GetService<fr::Scene>()->Update(0.0f);
+    app->GetRootServiceProvider()->GetService<fr::Registry>()->BeginProfiling();
+    app->GetRootServiceProvider()->GetService<fr::Registry>()->Update(0.0f);
 
     // ECS_Particionamento_Entt_Paralelo(entity_count, thread_count);
     ECS_Particionamento_Freyr_Assinc();
-    app->GetRootServiceProvider()->GetService<fr::Scene>()->EndProfiling();
+    app->GetRootServiceProvider()->GetService<fr::Registry>()->EndProfiling();
 
     return 0;
 }

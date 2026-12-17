@@ -1,4 +1,5 @@
 #include <benchmark/benchmark.h>
+#include "Coleta/Iteracoes.hpp"
 
 class GameObject
 {
@@ -117,20 +118,20 @@ static void MetodoUpdate_Direto_Contiguo(benchmark::State& state)
 }
 
 BENCHMARK(MetodoUpdate_Virtual_Dinamico)
-    ->Iterations(1000)
+    ->Iterations(Iteracoes())
     ->RangeMultiplier(2)
     ->DenseRange(4'000'000, 10'000'000, 1'000'000);
 
 BENCHMARK(MetodoUpdate_Virtual_Contiguo)
-    ->Iterations(1000)
+    ->Iterations(Iteracoes())
     ->DenseRange(4'000'000, 10'000'000, 1'000'000);
 
 BENCHMARK(MetodoUpdate_Direto_Dinamico)
-    ->Iterations(1000)
+    ->Iterations(Iteracoes())
     ->DenseRange(4'000'000, 10'000'000, 1'000'000);
 
 BENCHMARK(MetodoUpdate_Direto_Contiguo)
-    ->Iterations(1000)
+    ->Iterations(Iteracoes())
     ->DenseRange(4'000'000, 10'000'000, 1'000'000);
 
 BENCHMARK_MAIN();

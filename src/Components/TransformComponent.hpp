@@ -7,7 +7,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 
-struct TransformComponent : fr::Component
+struct TransformComponent
 {
     glm::vec3 position;
     glm::quat rotation;

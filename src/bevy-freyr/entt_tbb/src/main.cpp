@@ -1,4 +1,6 @@
 #include <chrono>
+#include <cstdint>
+#include <cstdio>
 #include <fcntl.h>
 
 #include <entt/entt.hpp>
@@ -39,6 +41,9 @@ struct Acceleration
 };
 
 constexpr auto BlockSize = 8192;
+constexpr auto EntityCount = 10'000'000;
+constexpr float DeltaTime = 0.016f;
+constexpr float Gravity = 9.84f;
 
 int main()
 {
@@ -73,9 +78,10 @@ int main()
     session->Setup(cfg, fd);
     session->StartBlocking();
 
-    entt::registry registry;
+    // Identificador de 64 bits: o padrão de entt::registry (máscara de 20 bits) não comporta 10 milhões.
+    entt::basic_registry<std::uint64_t> registry;
 
-    for (int i = 0; i < 10'000'000; ++i)
+    for (int i = 0; i < EntityCount; ++i)
     {
         auto entity = registry.create();
         registry.emplace<Position>(entity, 0.0f, 0.0f, 0.0f);
@@ -85,18 +91,22 @@ int main()
 
     auto group = registry.group<Position, Velocity, Acceleration>();
     auto count = group.size();
+    if (count != EntityCount)
+    {
+        std::fprintf(stderr, "Grupo com %zu entidades; esperado %d\n", static_cast<size_t>(count), EntityCount);
+        return 1;
+    }
 
     for (int i = 0; i < 1000; ++i)
     {
         TRACE_EVENT("entt_tbb", "Update");
-        thread_local float deltaTime = 0.016f;
         tbb::parallel_for(tbb::blocked_range<size_t>(0, count, BlockSize), [&group](const tbb::blocked_range<size_t>& range) {
             TRACE_EVENT("entt_tbb", "ApplyGravitySystem");
             for (auto i = range.begin(); i != range.end(); ++i)
             {
                 auto  entity       = group[i];
                 auto& acceleration = group.get<Acceleration>(entity);
-                acceleration.y -= 9.84f * deltaTime;
+                acceleration.y -= Gravity * DeltaTime;
             }
         });
 
@@ -107,9 +117,9 @@ int main()
             {
                 auto entity                   = group[i];
                 auto [velocity, acceleration] = group.get<Velocity, Acceleration>(entity);
-                velocity.x += acceleration.x * deltaTime;
-                velocity.y += acceleration.y * deltaTime;
-                velocity.z += acceleration.z * deltaTime;
+                velocity.x += acceleration.x * DeltaTime;
+                velocity.y += acceleration.y * DeltaTime;
+                velocity.z += acceleration.z * DeltaTime;
             }
         });
 
@@ -119,9 +129,9 @@ int main()
             {
                 auto entity               = group[i];
                 auto [position, velocity] = group.get<Position, Velocity>(entity);
-                position.x += velocity.x * deltaTime;
-                position.y += velocity.y * deltaTime;
-                position.z += velocity.z * deltaTime;
+                position.x += velocity.x * DeltaTime;
+                position.y += velocity.y * DeltaTime;
+                position.z += velocity.z * DeltaTime;
             }
         });
     }
