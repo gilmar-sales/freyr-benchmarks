@@ -30,10 +30,10 @@ if data.empty:
 data["entities"] = pd.to_numeric(data["name"].str.split("/").str[1])
 data["benchmark"] = data["name"].str.split("/").str[0]
 data["name_base"] = data["benchmark"]
-data["real_time_ms"] = (data["real_time"] / 1_000_000).round()
+data["real_time_ms"] = data["real_time"] / 1_000_000
 data["cpu_time_ms"] = data["cpu_time"] / 1_000_000
 data["fps"] = (1000 / data["real_time_ms"]).round()
-data["text"] = data["real_time_ms"]
+data["text"] = data["real_time_ms"].round(2)
 
 data = data.sort_values(by=["name_base", "entities"])
 

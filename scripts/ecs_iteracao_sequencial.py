@@ -52,7 +52,6 @@ fig = px.line(
     data,
     x="Entidades",
     y="Quadros/s",
-    range_y=[0, 1000],
     color="Cenário",
     title="Taxa de atualização de iterações sincronas",
     text="Quadros",

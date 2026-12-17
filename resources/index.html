@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freyr • Benchmarks</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; font: 15px system-ui, sans-serif; display: grid; grid-template-rows: auto 1fr; height: 100dvh }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 24px; background: #13263d; color: white }
+  strong { font-size: 20px; margin-right: auto }
+  select { font: inherit; background: white; color: #13263d; border-radius: 5px; padding: 8px; max-width: 100% }
+  a { color: #a5e4ff }
+  iframe { width: 100%; height: 100%; border: 0 }
+</style>
+<header>
+  <strong>Freyr · Benchmarks</strong>
+  <select aria-label="Gráfico"></select>
+  <a target="_blank" rel="noopener">Abrir em nova aba ↗</a>
+</header>
+<iframe title="Gráfico interativo"></iframe>
+<script>
+  const menu = document.querySelector('select');
+  function add(file, title) {
+    menu.add(new Option(title, file));
+  }
+  for (const [file, title] of [
+    ['ecs_iteracao_assincrona', 'Iteração assíncrona'],
+    ['ecs_iteracao_sequencial', 'Iteração sequencial'],
+    ['ecs_particionamento_espacial', 'Particionamento espacial'],
+    ['layout_memoria', 'Layout de memória'],
+    ['polimorfismo', 'Polimorfismo'],
+    ['update_method_dod', 'Método Update']
+  ]) {
+    add(file + '_tempo_execucao', title + ' · Tempo');
+    add(file + '_fps', title + ' · FPS');
+  }
+  add('conjunto_trabalho', 'Conjunto de trabalho · Tempo');
+  add('conjunto_trabalho_cache', 'Conjunto de trabalho · Cache');
+  add('dispersao_memoria', 'Dispersão de memória · Alocações');
+  add('dispersao_memoria_cache', 'Dispersão de memória · Cache');
+  add('dispersao_memoria_colorido', 'Dispersão de memória · Simulação');
+  function displayChart() {
+    menu.value = location.hash.slice(1);
+    if (!menu.value) menu.selectedIndex = 0;
+    const file = menu.value + '.html';
+    document.querySelector('iframe').src = file;
+    document.querySelector('a').href = file;
+  }
+  menu.onchange = () => location.hash = menu.value;
+  window.onhashchange = displayChart;
+  displayChart();
+</script>
+</html>

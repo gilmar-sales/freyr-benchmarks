@@ -20,11 +20,7 @@ data = pd.DataFrame(
         "Entidades": bench_data["name"].map(lambda name: int(name.split("/")[1])),
         "iterations": bench_data["iterations"],
         "Tempo(ms)": bench_data["real_time"].map(lambda time: time / 1000000),
-        "Tempo": bench_data["real_time"].map(lambda time: f"{int(time / 1000000)}ms"),
         "Quadros/s": bench_data["real_time"].map(getFrameTime),
-        "Quadros": bench_data["real_time"]
-        .map(getFrameTime)
-        .map(lambda quadros: f"{int(quadros)}fps"),
     }
 ).sort_values(by=["Cenário", "Entidades"])
 
@@ -33,22 +29,23 @@ fig = px.line(
     x="Entidades",
     y="Tempo(ms)",
     color="Cenário",
-    title="Tempo de execução dos cenários",
-    text="Tempo",
+    title="Tempo de execução — layout de memória",
+    log_x=True,
+    log_y=True,
     markers=True,
 )
-fig.update_traces(textposition="bottom right")
+fig.update_layout(hovermode="x unified")
 fig.write_html(Path("../resources/layout_memoria_tempo_execucao.html"))
 
 fig = px.line(
     data,
     x="Entidades",
     y="Quadros/s",
-    range_y=[0, 1000],
     color="Cenário",
-    title="Tempo de execução dos cenários",
-    text="Quadros",
+    title="Taxa de atualização — layout de memória",
+    log_x=True,
+    log_y=True,
     markers=True,
 )
-fig.update_traces(textposition="bottom right")
+fig.update_layout(hovermode="x unified")
 fig.write_html(Path("../resources/layout_memoria_fps.html"))

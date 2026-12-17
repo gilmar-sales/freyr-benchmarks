@@ -402,7 +402,8 @@ static void ECS_Particionamento_Freyr_Assinc(benchmark::State& state)
 
 // Travessia com estrutura preparada: a consulta é reutilizada e a octree já está construída
 // antes do laço. Só a fase de consulta é medida.
-static void ECS_Travessia_Freyr(benchmark::State& state)
+template <bool Assinc>
+static void TravessiaFreyr(benchmark::State& state)
 {
     auto freyrRegistry = app->GetRootServiceProvider()->GetService<fr::Registry>();
 
@@ -416,9 +417,27 @@ static void ECS_Travessia_Freyr(benchmark::State& state)
     for (auto _ : state)
     {
         medicao.Consultar([&] {
-            consulta->ForEachChunk<TransformComponent, SphereColliderComponent>(QueryOctreeChunk);
+            if constexpr (Assinc)
+            {
+                consulta->ForEachChunkAsync<TransformComponent, SphereColliderComponent>(QueryOctreeChunk);
+                freyrRegistry->ExecuteTasks();
+            }
+            else
+            {
+                consulta->ForEachChunk<TransformComponent, SphereColliderComponent>(QueryOctreeChunk);
+            }
         });
     }
+}
+
+static void ECS_Travessia_Freyr(benchmark::State& state)
+{
+    TravessiaFreyr<false>(state);
+}
+
+static void ECS_Travessia_Freyr_Assinc(benchmark::State& state)
+{
+    TravessiaFreyr<true>(state);
 }
 
 entt::basic_registry<size_t>* registry;
@@ -813,6 +832,8 @@ BENCHMARK(ECS_Travessia_Freyr) FAIXA_ESPACIAL->Setup(ECS_Particionamento_Freyr_I
 BENCHMARK(ECS_Travessia_Flecs) FAIXA_ESPACIAL->Setup(ECS_Iteracao_Flecs_Iniciar);
 
 BENCHMARK(ECS_Travessia_Entt_TBB) FAIXA_ESPACIAL->Setup(ECS_Particionamento_Entt_Paralelo_Iniciar);
+
+BENCHMARK(ECS_Travessia_Freyr_Assinc) FAIXA_ESPACIAL->Setup(ECS_Particionamento_Freyr_Iniciar);
 
 BENCHMARK(ECS_Travessia_Flecs_Multi) FAIXA_ESPACIAL->Setup(ECS_Iteracao_Flecs_Iniciar_multi);
 

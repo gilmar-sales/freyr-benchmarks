@@ -33,7 +33,7 @@ fig = px.line(
     x="Entidades",
     y="Tempo(ms)",
     color="Cenário",
-    title="Tempo de execução dos cenários",
+    title="Tempo de execução — polimorfismo",
     text="Tempo",
     markers=True,
 )
@@ -44,9 +44,8 @@ fig = px.line(
     data,
     x="Entidades",
     y="Quadros/s",
-    range_y=[0, 1000],
     color="Cenário",
-    title="Tempo de execução dos cenários",
+    title="Taxa de atualização — polimorfismo",
     text="Quadros",
     markers=True,
 )

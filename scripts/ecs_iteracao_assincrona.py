@@ -40,7 +40,7 @@ fig = px.line(
     x="Entidades",
     y="Tempo(ms)",
     color="Cenário",
-    title="Tempo de execução de iterações assincronas",
+    title="Tempo de execução de iterações assíncronas",
     text="Tempo",
     markers=True,
 )
@@ -51,9 +51,8 @@ fig = px.line(
     data,
     x="Entidades",
     y="Quadros/s",
-    range_y=[0, 1000],
     color="Cenário",
-    title="Taxa de atualização de iterações assincronas",
+    title="Taxa de atualização de iterações assíncronas",
     text="Quadros",
     markers=True,
 )
