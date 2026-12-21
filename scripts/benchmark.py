@@ -150,3 +150,30 @@ class PerfBenchmark(Benchmark):
                             pass
 
         return counters
+
+
+_UNIDADE_EM_NS = {"ns": 1.0, "us": 1e3, "ms": 1e6, "s": 1e9}
+
+
+def carregar_resultados(caminho_csv):
+    """Lê o CSV do google benchmark e acrescenta colunas auxiliares:
+    base (nome sem argumentos), args (lista de inteiros dos argumentos numéricos do nome)
+    e tempo_ns (real_time convertido para ns, respeitando time_unit).
+    Linhas com erro (SkipWithError) são descartadas."""
+    import pandas as pd
+
+    dados = pd.read_csv(caminho_csv)
+
+    if "error_occurred" in dados.columns:
+        com_erro = dados["error_occurred"].map(lambda v: str(v).lower() == "true")
+        if com_erro.any():
+            print(f"Aviso: {int(com_erro.sum())} linha(s) com erro descartada(s) em {caminho_csv}")
+        dados = dados[~com_erro].copy()
+
+    partes = dados["name"].str.split("/")
+    dados["base"] = partes.str[0]
+    dados["args"] = partes.map(
+        lambda p: [int(x) for x in p[1:] if x.lstrip("-").isdigit()]
+    )
+    dados["tempo_ns"] = dados["real_time"] * dados["time_unit"].map(_UNIDADE_EM_NS)
+    return dados

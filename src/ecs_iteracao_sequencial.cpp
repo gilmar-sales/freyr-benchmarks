@@ -1,4 +1,5 @@
 #include <Freyr/Freyr.hpp>
+#include "Coleta/ContadoresHw.hpp"
 #include "Coleta/Iteracoes.hpp"
 #include <benchmark/benchmark.h>
 #include <entt/entt.hpp>
@@ -45,10 +46,14 @@ static void ECS_Iteracao_Freyr(benchmark::State& state)
 {
     auto freyrRegistry = app->GetRootServiceProvider()->GetService<fr::Registry>();
 
+    ContadoresHw hw;
+    hw.Iniciar();
     for (auto _ : state)
     {
         freyrRegistry->CreateMutation()->Each([](Position& position, Velocity& velocity, Acceleration& acceleration) { MovementSystem(position, velocity, acceleration); });
     }
+    hw.Parar();
+    hw.Reportar(state, static_cast<double>(state.range(0)));
 }
 
 entt::basic_registry<size_t>* registry;
@@ -73,10 +78,14 @@ static void ECS_Iteracao_Entt(benchmark::State& state)
 {
     const auto group = registry->group<Position, Velocity, Acceleration>();
 
+    ContadoresHw hw;
+    hw.Iniciar();
     for (auto _ : state)
     {
         group.each(MovementSystem);
     }
+    hw.Parar();
+    hw.Reportar(state, static_cast<double>(state.range(0)));
 }
 
 flecs::world* flecsWorld = nullptr;
@@ -103,10 +112,14 @@ static void ECS_Iteracao_Flecs_Iniciar(const benchmark::State& state)
 
 static void ECS_Iteracao_Flecs(benchmark::State& state)
 {
+    ContadoresHw hw;
+    hw.Iniciar();
     for (auto _ : state)
     {
         flecsWorld->each(MovementSystem);
     }
+    hw.Parar();
+    hw.Reportar(state, static_cast<double>(state.range(0)));
 }
 
 BENCHMARK(ECS_Iteracao_Freyr)

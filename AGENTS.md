@@ -43,6 +43,15 @@ Python scripts in `scripts/` run benchmarks and collect results. `scripts/run_al
 | `ecs_iteracao_sequencial` | EnTT vs Freyr sequential iteration |
 | `ecs_iteracao_assincrona` | EnTT vs Freyr async iteration with TBB |
 | `ecs_particionamento_espacial` | Spatial partitioning with Octree |
+| `ecs_criacao_destruicao` | Bulk spawn/despawn (Freyr `ArchetypeBuilder` vs per-entity vs EnTT/Flecs bulk APIs) |
+| `ecs_componentes_dinamicos` | Add/remove a component at runtime (archetype migration vs sparse set) |
+| `ecs_iteracao_composicao` | Query cost vs number of components (1/2/4/8) and negative filters |
+| `ecs_fragmentacao_archetypes` | Same entities spread over 1..256 archetypes |
+| `ecs_acesso_aleatorio` | `get<T>(entity)` sequential/shuffled vs query iteration |
+
+Hardware counters (`src/Coleta/ContadoresHw.hpp`, `perf_event_open`, user space only) are measured inside the timed loop and reported as per-entity benchmark counters (`ciclos/ent`, `IPC`, `falhas_l1d/ent`, ...) by `ecs_iteracao_sequencial`, `ecs_iteracao_composicao`, `ecs_fragmentacao_archetypes` and `ecs_acesso_aleatorio`; `scripts/ecs_contadores_hw.py` consolidates them. Cached CSVs in `data/` generated before this instrumentation lack these columns — delete them to regenerate.
+
+EnTT in these benchmarks uses `entt::basic_registry<size_t>` (`src/Coleta/TiposEntt.hpp`): the default `entt::registry` caps at ~1M entities.
 
 ## bevy-freyr Rust Subprojects
 

@@ -41,6 +41,17 @@
   add('dispersao_memoria_fragmentacao_cache', 'Dispersão de memória · Fragmentação');
   add('dispersao_memoria_colorido', 'Dispersão de memória · Origem dos loads');
   add('latencia_cache', 'Hierarquia de cache · Latência por nível');
+  add('ecs_criacao_destruicao_criar', 'Criação de entidades · Custo por entidade');
+  add('ecs_criacao_destruicao_criar_vazao', 'Criação de entidades · Vazão');
+  add('ecs_criacao_destruicao_destruir', 'Destruição de entidades · Custo por entidade');
+  add('ecs_criacao_destruicao_destruir_vazao', 'Destruição de entidades · Vazão');
+  add('ecs_componentes_dinamicos_adicionar', 'Componentes dinâmicos · Adicionar');
+  add('ecs_componentes_dinamicos_remover', 'Componentes dinâmicos · Remover');
+  add('ecs_iteracao_composicao_componentes', 'Composição de queries · Nº de componentes');
+  add('ecs_iteracao_composicao_filtro', 'Composição de queries · Filtro negativo');
+  add('ecs_fragmentacao_archetypes', 'Fragmentação de archetypes');
+  add('ecs_acesso_aleatorio', 'Acesso por entidade · Busca por id');
+  add('ecs_contadores_hw', 'Contadores de hardware · Por entidade');
   function displayChart() {
     menu.value = location.hash.slice(1);
     if (!menu.value) menu.selectedIndex = 0;
