@@ -1,24 +1,58 @@
 import pandas as pd
-import plotly.express as px
-from benchmark import Benchmark
+import plotly.graph_objects as go
+from benchmark import PerfBenchmark
 from pathlib import Path
 
-benchmark = Benchmark("dispersao_memoria")
-benchmark.execute()
+# Coleta real: de onde cada load retirado foi atendido (contadores
+# mem_load_uops_retired.*, Intel Haswell-EP / Xeon E5-2697 v3).
+# São 4 eventos para caber nos contadores programáveis sem multiplexação;
+# l3_miss (DRAM) é desprezível neste conjunto de trabalho (~20 mil de ~1 bilhão).
+EVENTOS = {
+    "mem_load_uops_retired.l1_hit": ("L1", "#27ae60"),
+    "mem_load_uops_retired.hit_lfb": ("Buffer de preenchimento (já em voo)", "#2980b9"),
+    "mem_load_uops_retired.l2_hit": ("L2", "#f1c40f"),
+    "mem_load_uops_retired.l3_hit": ("L3", "#e74c3c"),
+}
 
-bench_data = pd.read_csv(benchmark.output)
-bench_data["offset_diff"] = bench_data["deslocamento"].diff()
+churn = "Alocacao_Churn_Execucao/10000/{}$"
+cenarios = [
+    ("Contígua (referência)", "Alocacao_Contigua_Execucao"),
+    ("Antes (alocação inicial)", "Alocacao_Dinamica_Execucao"),
+    ("Depois de 10 rodadas", churn.format(10)),
+    ("Depois de 100 rodadas", churn.format(100)),
+    ("Depois de 1000 rodadas", churn.format(1000)),
+]
 
-bench_data["estado_do_cache"] = bench_data["offset_diff"].apply(
-    lambda x: "Falha de cache" if pd.isna(x) or abs(x) > 64 else "Acerto de cache"
-)
+contagens = []
+for _, filtro in cenarios:
+    b = PerfBenchmark(
+        "dispersao_memoria_execucao", filtro, events=list(EVENTOS), tag="origem_loads"
+    )
+    b.execute()
+    contagens.append(b.parse_perf_results())
 
-fig = px.pie(
-    bench_data,
-    names="estado_do_cache",
-    color="estado_do_cache",
-    color_discrete_map={"Falha de cache": "red", "Acerto de cache": "blue"},
-    title="Simulação do uso do cache",
+dados = pd.DataFrame(contagens, index=[c[0] for c in cenarios])[list(EVENTOS)]
+percentual = dados.div(dados.sum(axis=1), axis=0) * 100
+
+fig = go.Figure()
+for evento, (rotulo, cor) in EVENTOS.items():
+    fig.add_trace(
+        go.Bar(
+            name=rotulo,
+            x=percentual.index,
+            y=percentual[evento],
+            text=[f"{v:.1f}%" for v in percentual[evento]],
+            textposition="inside",
+            marker_color=cor,
+        )
+    )
+
+fig.update_layout(
+    barmode="stack",
+    title="Origem dos loads por cenário (contadores reais do perf)",
+    yaxis=dict(title="% dos loads", ticksuffix="%", range=[0, 100]),
+    legend_title="Atendido por",
+    font=dict(family="Arial", size=12),
 )
 
 fig.write_html(Path("../resources/dispersao_memoria_colorido.html"))

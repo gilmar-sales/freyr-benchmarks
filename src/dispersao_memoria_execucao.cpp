@@ -1,4 +1,7 @@
 #include <benchmark/benchmark.h>
+#include <vector>
+
+#include "churn_heap.hpp"
 
 class GameObject
 {
@@ -78,7 +81,24 @@ static void Alocacao_Contigua_Execucao(benchmark::State& state)
     delete[] allocs;
 }
 
+// Mesmo trabalho de Alocacao_Dinamica_Execucao, mas depois de a aplicacao ter
+// rodado `state.range(1)` rodadas de criacao/destruicao de objetos (ver ChurnHeap).
+static void Alocacao_Churn_Execucao(benchmark::State& state)
+{
+    ChurnHeap<DynamicObject> heap(state.range(0));
+    heap.Run(static_cast<int>(state.range(1)));
+
+    for (auto _ : state)
+    {
+        for (const auto gameObject : heap.Objects())
+        {
+            gameObject->Update();
+        }
+    }
+}
+
 BENCHMARK(Alocacao_Dinamica_Execucao)->Arg(10'000);
+BENCHMARK(Alocacao_Churn_Execucao)->Args({10'000, 10})->Args({10'000, 100})->Args({10'000, 1000});
 BENCHMARK(Alocacao_Contigua_Execucao)->Arg(10'000);
 
 BENCHMARK_MAIN();

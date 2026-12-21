@@ -1,4 +1,5 @@
 import os
+import re
 from sys import platform
 
 dataDir = "../data"
@@ -51,7 +52,8 @@ class Benchmark:
             raise ValueError("O arquivo executavel nao foi encontrado")
 
         if len(suffix) > 0:
-            suffix = f"_{suffix}"
+            # filtros de regex (ex.: "Churn/10000/10$") não podem virar caminho
+            suffix = "_" + re.sub(r"\W+", "_", suffix).strip("_")
 
         self.output = f"{dataDir}/{name}{suffix}_{platform}"
 
@@ -79,9 +81,14 @@ PERF_EVENTS = [
 
 
 class PerfBenchmark(Benchmark):
-    def __init__(self, name, benchmark_filter: str = ""):
-        super().__init__(name, benchmark_filter)
+    def __init__(self, name, benchmark_filter: str = "", events=None, tag: str = ""):
+        """events: lista de eventos do perf; por padrão usa PERF_EVENTS.
+        Eventos específicos de microarquitetura (ex.: l2_rqsts.*) devem ser
+        passados aqui para não quebrar scripts em outras CPUs."""
+        # tag separa os arquivos de dados de execuções com conjuntos de eventos diferentes
+        super().__init__(name, f"{benchmark_filter}_{tag}" if tag else benchmark_filter)
         self.benchmark_filter = benchmark_filter
+        self.events = list(events) if events else PERF_EVENTS
         self.perf_output = f"{self.output}_perf.txt"
 
     def execute(self):
@@ -98,7 +105,7 @@ class PerfBenchmark(Benchmark):
                 else ""
             )
 
-            perf_events = ",".join(PERF_EVENTS)
+            perf_events = ",".join(self.events)
 
             cmd = (
                 f"perf stat "
@@ -133,7 +140,7 @@ class PerfBenchmark(Benchmark):
         with open(self.perf_output, "r") as f:
             for line in f:
                 line = line.strip()
-                for event in PERF_EVENTS:
+                for event in self.events:
                     match = re.search(rf"([\d.,]+)\s+{re.escape(event)}", line)
                     if match:
                         raw = match.group(1).replace(".", "").replace(",", "")
