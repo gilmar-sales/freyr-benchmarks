@@ -38,7 +38,9 @@
   add('conjunto_trabalho_cache', 'Conjunto de trabalho · Cache');
   add('dispersao_memoria', 'Dispersão de memória · Alocações');
   add('dispersao_memoria_cache', 'Dispersão de memória · Cache');
-  add('dispersao_memoria_colorido', 'Dispersão de memória · Simulação');
+  add('dispersao_memoria_fragmentacao_cache', 'Dispersão de memória · Fragmentação');
+  add('dispersao_memoria_colorido', 'Dispersão de memória · Origem dos loads');
+  add('latencia_cache', 'Hierarquia de cache · Latência por nível');
   function displayChart() {
     menu.value = location.hash.slice(1);
     if (!menu.value) menu.selectedIndex = 0;
