@@ -27,7 +27,7 @@ option(FREYR_PROFILING "Enable profiling" ON)
 FetchContent_Declare(
         freyr
         GIT_REPOSITORY "https://github.com/gilmar-sales/Freyr.git"
-        GIT_TAG "v0.45.0"
+        GIT_TAG "v0.46.1"
 )
 FetchContent_MakeAvailable(freyr)
 
