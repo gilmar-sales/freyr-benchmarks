@@ -51,6 +51,8 @@ Python scripts in `scripts/` run benchmarks and collect results. `scripts/run_al
 
 Hardware counters (`src/Coleta/ContadoresHw.hpp`, `perf_event_open`, user space only) are measured inside the timed loop and reported as per-entity benchmark counters (`ciclos/ent`, `IPC`, `falhas_l1d/ent`, ...) by `ecs_iteracao_sequencial`, `ecs_iteracao_composicao`, `ecs_fragmentacao_archetypes` and `ecs_acesso_aleatorio`; `scripts/ecs_contadores_hw.py` consolidates them. Cached CSVs in `data/` generated before this instrumentation lack these columns — delete them to regenerate.
 
+`ecs_iteracao_sequencial` and `ecs_iteracao_assincrona` also time each frame (`src/Coleta/TemposQuadro.hpp`) and report `p50_ms`, `p99_ms` and `max_ms`, with 1000 iterations by default (`ITERACOES` overrides). Cached CSVs without these columns must be deleted to regenerate.
+
 EnTT in these benchmarks uses `entt::basic_registry<size_t>` (`src/Coleta/TiposEntt.hpp`): the default `entt::registry` caps at ~1M entities.
 
 ## bevy-freyr Rust Subprojects

@@ -59,3 +59,19 @@ fig = px.line(
 )
 fig.update_traces(textposition="bottom right")
 fig.write_html(Path("../resources/ecs_iteracao_sequencial_fps.html"))
+
+# Pior caso: p99 e máximo do tempo de quadro. CSVs antigos não têm essas colunas.
+if "p99_ms" in bench_data.columns:
+    for coluna, sufixo, titulo in [("p99_ms", "p99", "p99"), ("max_ms", "max", "máximo")]:
+        cauda = data.assign(**{"Tempo(ms)": bench_data[coluna]})
+        fig = px.line(
+            cauda,
+            x="Entidades",
+            y="Tempo(ms)",
+            color="Cenário",
+            title=f"Tempo de quadro ({titulo}) de iterações sincronas",
+            markers=True,
+        )
+        fig.write_html(Path(f"../resources/ecs_iteracao_sequencial_quadro_{sufixo}.html"))
+else:
+    print(f"Sem p99/máximo: apague {benchmark.output} para medir de novo.")

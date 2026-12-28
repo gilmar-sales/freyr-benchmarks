@@ -1,6 +1,7 @@
 #include <Freyr/Freyr.hpp>
 #include "Coleta/ContadoresHw.hpp"
 #include "Coleta/Iteracoes.hpp"
+#include "Coleta/TemposQuadro.hpp"
 #include <benchmark/benchmark.h>
 #include <entt/entt.hpp>
 #include <flecs.h>
@@ -46,14 +47,18 @@ static void ECS_Iteracao_Freyr(benchmark::State& state)
 {
     auto freyrRegistry = app->GetRootServiceProvider()->GetService<fr::Registry>();
 
+    TemposQuadro quadros(state.max_iterations);
     ContadoresHw hw;
     hw.Iniciar();
     for (auto _ : state)
     {
-        freyrRegistry->CreateMutation()->Each([](Position& position, Velocity& velocity, Acceleration& acceleration) { MovementSystem(position, velocity, acceleration); });
+        quadros.Medir([&] {
+            freyrRegistry->CreateMutation()->Each([](Position& position, Velocity& velocity, Acceleration& acceleration) { MovementSystem(position, velocity, acceleration); });
+        });
     }
     hw.Parar();
     hw.Reportar(state, static_cast<double>(state.range(0)));
+    quadros.Reportar(state);
 }
 
 entt::basic_registry<size_t>* registry;
@@ -78,14 +83,18 @@ static void ECS_Iteracao_Entt(benchmark::State& state)
 {
     const auto group = registry->group<Position, Velocity, Acceleration>();
 
+    TemposQuadro quadros(state.max_iterations);
     ContadoresHw hw;
     hw.Iniciar();
     for (auto _ : state)
     {
-        group.each(MovementSystem);
+        quadros.Medir([&] {
+            group.each(MovementSystem);
+        });
     }
     hw.Parar();
     hw.Reportar(state, static_cast<double>(state.range(0)));
+    quadros.Reportar(state);
 }
 
 flecs::world* flecsWorld = nullptr;
@@ -112,19 +121,23 @@ static void ECS_Iteracao_Flecs_Iniciar(const benchmark::State& state)
 
 static void ECS_Iteracao_Flecs(benchmark::State& state)
 {
+    TemposQuadro quadros(state.max_iterations);
     ContadoresHw hw;
     hw.Iniciar();
     for (auto _ : state)
     {
-        flecsWorld->each(MovementSystem);
+        quadros.Medir([&] {
+            flecsWorld->each(MovementSystem);
+        });
     }
     hw.Parar();
     hw.Reportar(state, static_cast<double>(state.range(0)));
+    quadros.Reportar(state);
 }
 
 BENCHMARK(ECS_Iteracao_Freyr)
     ->Setup(ECS_Iteracao_Freyr_Iniciar)
-    ->Iterations(Iteracoes())
+    ->Iterations(Iteracoes(1000))
     ->ArgsProduct({
         benchmark::CreateDenseRange(4'000'000, 10'000'000, 1'000'000),
         benchmark::CreateDenseRange(512, 4096, 3584),
@@ -133,13 +146,13 @@ BENCHMARK(ECS_Iteracao_Freyr)
 
 BENCHMARK(ECS_Iteracao_Entt)
     ->Setup(ECS_Iteracao_Entt_Iniciar)
-    ->Iterations(Iteracoes())
+    ->Iterations(Iteracoes(1000))
     ->DenseRange(4'000'000, 10'000'000, 1'000'000)
     ->ReportAggregatesOnly(true);
 
 BENCHMARK(ECS_Iteracao_Flecs)
     ->Setup(ECS_Iteracao_Flecs_Iniciar)
-    ->Iterations(Iteracoes())
+    ->Iterations(Iteracoes(1000))
     ->DenseRange(4'000'000, 10'000'000, 1'000'000)
     ->ReportAggregatesOnly(true);
 

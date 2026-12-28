@@ -1,5 +1,6 @@
 #include <thread>
 #include "Coleta/Iteracoes.hpp"
+#include "Coleta/TemposQuadro.hpp"
 
 #include <benchmark/benchmark.h>
 
@@ -53,12 +54,15 @@ static void ECS_Iteracao_Freyr_RouboTrabalho(benchmark::State& state)
 {
     auto freyrRegistry = app->GetRootServiceProvider()->GetService<fr::Registry>();
 
+    TemposQuadro quadros(state.max_iterations);
     for (auto _ : state)
     {
-        freyrRegistry->CreateMutation()->EachAsync([](Position& position, Velocity& velocity, Acceleration& acceleration) { MovementSystem(position, velocity, acceleration); });
-
-        freyrRegistry->ExecuteTasks();
+        quadros.Medir([&] {
+            freyrRegistry->CreateMutation()->EachAsync([](Position& position, Velocity& velocity, Acceleration& acceleration) { MovementSystem(position, velocity, acceleration); });
+            freyrRegistry->ExecuteTasks();
+        });
     }
+    quadros.Reportar(state);
 }
 
 entt::basic_registry<size_t>* registry;
@@ -87,18 +91,21 @@ void ECS_Iteracao_EnTT_TBB(benchmark::State& state)
     auto group = registry->group<Position, Velocity, Acceleration>();
     auto count = state.range(0);
 
+    TemposQuadro quadros(state.max_iterations);
     for (auto _ : state)
     {
-        tbb::parallel_for(tbb::blocked_range<size_t>(0, count, BLOCK_SIZE), [&group](const tbb::blocked_range<size_t>& range) {
-            for (auto i = range.begin(); i != range.end(); ++i)
-            {
-                auto entity                             = group[i];
-                auto [position, velocity, acceleration] = group.get(entity);
-
-                MovementSystem(position, velocity, acceleration);
-            }
+        quadros.Medir([&] {
+            tbb::parallel_for(tbb::blocked_range<size_t>(0, count, BLOCK_SIZE), [&group](const tbb::blocked_range<size_t>& range) {
+                for (auto i = range.begin(); i != range.end(); ++i)
+                {
+                    auto entity                             = group[i];
+                    auto [position, velocity, acceleration] = group.get(entity);
+                    MovementSystem(position, velocity, acceleration);
+                }
+            });
         });
     }
+    quadros.Reportar(state);
 }
 
 flecs::world* flecsWorld = nullptr;
@@ -129,25 +136,29 @@ static void ECS_Iteracao_Flecs_Iniciar(const benchmark::State& state)
 
 static void ECS_Iteracao_Flecs_Multi(benchmark::State& state)
 {
+    TemposQuadro quadros(state.max_iterations);
     for (auto _ : state)
     {
-        flecsWorld->progress();
+        quadros.Medir([&] {
+            flecsWorld->progress();
+        });
     }
+    quadros.Reportar(state);
 }
 
 BENCHMARK(ECS_Iteracao_EnTT_TBB)
     ->Setup(EnTT_Iniciar)
-    ->Iterations(Iteracoes())
+    ->Iterations(Iteracoes(1000))
     ->DenseRange(4'000'000, 10'000'000, 1'000'000);
 
 BENCHMARK(ECS_Iteracao_Freyr_RouboTrabalho)
     ->Setup(Freyr_Iniciar)
-    ->Iterations(Iteracoes())
+    ->Iterations(Iteracoes(1000))
     ->DenseRange(4'000'000, 10'000'000, 1'000'000);
 
 BENCHMARK(ECS_Iteracao_Flecs_Multi)
     ->Setup(ECS_Iteracao_Flecs_Iniciar)
-    ->Iterations(Iteracoes())
+    ->Iterations(Iteracoes(1000))
     ->DenseRange(4'000'000, 10'000'000, 1'000'000);
 
 BENCHMARK_MAIN();
