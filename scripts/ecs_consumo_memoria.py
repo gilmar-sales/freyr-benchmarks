@@ -30,6 +30,7 @@ for coluna, arquivo, titulo in [
     ("inicial_bytes/ent", "criacao", "Memória por entidade após a criação"),
     ("pico_bytes/ent", "pico", "Pico de memória por entidade"),
     ("final_bytes/ent", "retida", "Memória retida por entidade destruída"),
+    ("ocioso_bytes/ent", "retida_ociosa", "Memória retida por entidade destruída, após 16 quadros ociosos"),
 ]:
     salvar(criar, "Entidades", coluna, titulo, arquivo, log_x=True)
 
@@ -53,5 +54,13 @@ salvar(
     "final_bytes/ent",
     "Memória por entidade após adicionar e remover um componente",
     "migracao",
+    log_x=True,
+)
+salvar(
+    migracao,
+    "Entidades",
+    "ocioso_bytes/ent",
+    "Memória por entidade após adicionar e remover um componente e 16 quadros ociosos",
+    "migracao_ociosa",
     log_x=True,
 )

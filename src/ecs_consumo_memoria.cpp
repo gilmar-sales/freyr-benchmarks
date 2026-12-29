@@ -11,6 +11,8 @@
 //                      Criar e Fragmentacao destroem todas as entidades (memória retida,
 //                      descontado o mundo vazio); Migracao adiciona e remove Comp0 em todas
 //                      (mesma linha de base de inicial_bytes/ent, para comparar os dois).
+//   ocioso_bytes/ent   como final_bytes/ent, mas após kQuadrosOciosos quadros sem mudanças: o Freyr
+//                      só devolve memória depois de alguns flushes ociosos
 //   brutos/ent         soma de sizeof dos componentes, a referência sem sobrecarga
 
 #include "Coleta/TiposEntt.hpp"
@@ -32,6 +34,7 @@
 namespace
 {
     constexpr std::size_t kCapacidadeChunk = 4096;
+    constexpr int         kQuadrosOciosos  = 16;
 
     // Os três adaptadores expõem a mesma interface. `mascara` escolhe quais de Comp0..Comp7
     // as n entidades recebem além de Position + Velocity (+ Acceleration se `aceleracao`).
@@ -92,6 +95,8 @@ namespace
             registro->ExecuteTasks();
         }
 
+        void QuadroOcioso() { registro->ExecuteTasks(); }
+
         void Liberar()
         {
             registro = {};
@@ -135,6 +140,8 @@ namespace
         }
 
         void DestruirTodos() { registro->destroy(ids.begin(), ids.end()); }
+
+        void QuadroOcioso() {} // o EnTT não tem trabalho por quadro
 
         void Liberar()
         {
@@ -193,6 +200,8 @@ namespace
 
         void DestruirTodos() { ecs_delete_with(mundo->c_ptr(), mundo->id<Position>()); }
 
+        void QuadroOcioso() { mundo->progress(); }
+
         void Liberar()
         {
             mundo.reset();
@@ -209,7 +218,7 @@ namespace
 
     struct Amostra
     {
-        std::size_t base, vazio, inicial, final_, pico;
+        std::size_t base, vazio, inicial, final_, ocioso, pico;
         bool        valida;
     };
 
@@ -242,14 +251,20 @@ namespace
         a.final_ = memoria::Vivos();
         a.pico   = memoria::Pico();
 
+        for (int i = 0; i < kQuadrosOciosos; ++i)
+            ecs.QuadroOcioso();
+        a.ocioso = memoria::Vivos();
+
         // Sem isso um flush esquecido produziria um consumo "baixo" falso.
         a.valida = criadas == total && ecs.Contar() == (cenario == Cenario::Migracao ? total : 0);
         ecs.Liberar();
         return a;
     }
 
-    // Cada caso mede em um processo filho: as bibliotecas guardam memória global entre mundos
-    // (no Freyr o mesmo caso variava de 82 a 65 bytes/ent conforme a ordem de execução).
+    // Cada caso mede em um processo filho: o estado do alocador herdado de casos
+    // anteriores muda o resultado. No Freyr o mesmo caso variava de 82 a 65 bytes/ent: as páginas
+    // de EntityLocations, alinhadas a 2 MiB, carregam até ~2 MiB de folga quando a glibc usa mmap,
+    // e o limiar de mmap sobe depois que blocos grandes são liberados.
     // O pai nunca cria um mundo, então todo filho parte do mesmo estado.
     template <typename Ecs, Cenario cenario>
     std::optional<Amostra> AmostrarIsolado(const std::size_t archetypes, const std::size_t porArchetype)
@@ -306,6 +321,7 @@ namespace
             state.counters["inicial_bytes/ent"] = porEntidade(a->inicial, a->base);
             state.counters["pico_bytes/ent"]    = porEntidade(a->pico, a->base);
             state.counters["final_bytes/ent"]   = porEntidade(a->final_, cenario == Cenario::Migracao ? a->base : a->vazio);
+            state.counters["ocioso_bytes/ent"]  = porEntidade(a->ocioso, cenario == Cenario::Migracao ? a->base : a->vazio);
             state.counters["brutos/ent"]        = static_cast<double>(sizeof(Position) + sizeof(Velocity) + (aceleracao ? sizeof(Acceleration) : 0)) +
                                            static_cast<double>(sizeof(Comp0)) * static_cast<double>(somaComps) / static_cast<double>(archetypes);
             state.counters["mundo_vazio_bytes"] = static_cast<double>(a->vazio - a->base);

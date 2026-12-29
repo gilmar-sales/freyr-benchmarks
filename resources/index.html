@@ -51,6 +51,20 @@
   add('ecs_iteracao_composicao_filtro', 'Composição de queries · Filtro negativo');
   add('ecs_fragmentacao_archetypes', 'Fragmentação de archetypes');
   add('ecs_acesso_aleatorio', 'Acesso por entidade · Busca por id');
+  for (const [file, title] of [
+    ['ecs_iteracao_sequencial', 'Iteração sequencial'],
+    ['ecs_iteracao_assincrona', 'Iteração assíncrona']
+  ]) {
+    add(file + '_quadro_p99', title + ' · Tempo de quadro p99');
+    add(file + '_quadro_max', title + ' · Tempo de quadro máximo');
+  }
+  add('ecs_consumo_memoria_criacao', 'Consumo de memória · Após a criação');
+  add('ecs_consumo_memoria_pico', 'Consumo de memória · Pico');
+  add('ecs_consumo_memoria_retida', 'Consumo de memória · Retida após destruir');
+  add('ecs_consumo_memoria_retida_ociosa', 'Consumo de memória · Retida após 16 quadros ociosos');
+  add('ecs_consumo_memoria_fragmentacao', 'Consumo de memória · Fragmentação de archetypes');
+  add('ecs_consumo_memoria_migracao', 'Consumo de memória · Após migração');
+  add('ecs_consumo_memoria_migracao_ociosa', 'Consumo de memória · Após migração e 16 quadros ociosos');
   add('ecs_contadores_hw', 'Contadores de hardware · Por entidade');
   function displayChart() {
     menu.value = location.hash.slice(1);
